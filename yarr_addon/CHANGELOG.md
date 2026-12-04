@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.6
+
+- **Fix (data loss):** stranded and junk unpack folders that Radarr/Sonarr
+  actually use (a series imported into an `_UNPACK_` folder, or a folder
+  holding a tracked file) are no longer listed or deleted. Checked at scan
+  time and again right before every delete; if Radarr/Sonarr can't be
+  reached, nothing is deleted.
+- Bulk stranded delete logs every folder it removes.
+
 ## 0.26.5
 
 - Deleting a film or show (Library tab, surprise deletes) now adds it to

@@ -359,6 +359,12 @@ per-file: yArr never auto-deletes anything it finds — it lists
 candidate groups in the web UI's Duplicates tab, and each file gets
 its own **Delete** button for you to act on individually.
 
+A folder Radarr or Sonarr actually uses is never listed as junk or a
+stranded unpack, whatever its name (a series imported into an
+`_UNPACK_` folder, or a folder holding a file they track). This is
+checked when the scan runs and again right before each delete; if
+Radarr/Sonarr can't be reached, nothing is deleted.
+
 Different encodes of the same film (say a 20GB encode and a 51GB remux)
 never share a size, so each scan also asks Jellyfin for films it has
 matched to more than one file (same IMDb/TMDB id, or several versions of

@@ -1312,6 +1312,9 @@ class Yarr(hass.Hass):
             self.publish_status({})
             return
 
+        junk_entries = self._drop_in_use_folders(junk_entries, "junk")
+        self._stranded_unpacks = self._drop_in_use_folders(self._stranded_unpacks, "stranded unpack")
+
         min_size_bytes = int(self.cfg.media_scan_min_size_mb * 1_000_000)
         groups = core_dupes.find_duplicate_groups(files, min_size_bytes=min_size_bytes)
         try:
@@ -1606,6 +1609,18 @@ class Yarr(hass.Hass):
                              f"{path!r}.")
             self.publish_status({})
             return
+        if entry["is_dir"]:
+            try:
+                in_use = self._folder_in_use(path, self._tracked_index())
+            except (RadarrError, SonarrError) as exc:
+                self._log_event(f"Junk delete aborted: could not check against Radarr/Sonarr ({exc}).",
+                                 level="error")
+                self.publish_status({})
+                return
+            if in_use:
+                self._log_event(f"Refused to delete {path!r}: Radarr/Sonarr keep a title there.", level="error")
+                self.publish_status({})
+                return
         try:
             if entry["is_dir"]:
                 shutil.rmtree(path)
@@ -1624,15 +1639,68 @@ class Yarr(hass.Hass):
 
         self.publish_status({})
 
+    def _tracked_index(self):
+        """Raises RadarrError/SonarrError when either is unreachable:
+        callers then delete nothing (fail closed)."""
+        paths = set(self.radarr.get_all_movie_file_paths())
+        if self.cfg.tv_enabled:
+            paths |= self.sonarr.get_all_episode_file_paths()
+        return core_junk.tracked_index(paths)
+
+    def _drop_in_use_folders(self, entries, what, index=None):
+        """Removes every folder Radarr/Sonarr actually use from a junk
+        or stranded list. Unknown (either app unreachable) means none
+        of the folders can be listed for deletion."""
+        dirs = [e for e in entries if e.get("is_dir", True)]
+        if not dirs:
+            return entries
+        if index is None:
+            try:
+                index = self._tracked_index()
+            except (RadarrError, SonarrError) as exc:
+                self._log_event(f"Not listing {len(dirs)} {what} folder(s): could not check them against "
+                                 f"Radarr/Sonarr ({exc}).", level="warn")
+                return [e for e in entries if not e.get("is_dir", True)]
+        kept = []
+        for e in entries:
+            names = e.get("videos") or []
+            if e.get("is_dir", True) and core_junk.in_use_by_arr(e["path"], names, index):
+                self._log_event(f"Skipped {e['path']!r}: Radarr/Sonarr keep a title there, so it is not "
+                                 f"a {what} folder.", level="warn")
+                continue
+            kept.append(e)
+        return kept
+
+    def _folder_in_use(self, path, index) -> bool:
+        """Re-checked right before a delete, from the folder as it is
+        now (not the scan's snapshot). A folder that can't be listed
+        counts as in use."""
+        try:
+            names = [n for _, _, fs in os.walk(path) for n in fs]
+        except OSError:
+            return True
+        return core_junk.in_use_by_arr(path, names, index)
+
     def _delete_stranded(self, entries):
+        try:
+            index = self._tracked_index()
+        except (RadarrError, SonarrError) as exc:
+            self._log_event(f"Stranded delete aborted: could not check against Radarr/Sonarr ({exc}).",
+                             level="error")
+            return []
         deleted = []
         for e in entries:
+            if self._folder_in_use(e["path"], index):
+                self._log_event(f"Refused to delete {e['path']!r}: Radarr/Sonarr keep a title there.",
+                                 level="error")
+                continue
             try:
                 shutil.rmtree(e["path"])
             except OSError as exc:
                 self._log_event(f"Could not delete {e['path']!r}: {exc}", level="error")
                 continue
             self._cleanup_empty_dirs(e["path"])
+            self._log_event(f"Deleted stranded unpack folder: {e['path']!r}.")
             deleted.append(e)
         gone = {e["path"] for e in deleted}
         self._stranded_unpacks = [e for e in self._stranded_unpacks if e["path"] not in gone]
@@ -1649,7 +1717,6 @@ class Yarr(hass.Hass):
         elif self._dry_run():
             self._log_event(f"[dry_run] Would delete stranded unpack folder: {path!r}.")
         elif self._delete_stranded([entry]):
-            self._log_event(f"Deleted stranded unpack folder: {path!r}.")
             self._refresh_jellyfin("stranded unpack delete")
         self.publish_status({})
 
@@ -1684,9 +1751,23 @@ class Yarr(hass.Hass):
             self.publish_status({})
             return
 
+        index = None
+        if any(e["is_dir"] for e in entries):
+            try:
+                index = self._tracked_index()
+            except (RadarrError, SonarrError) as exc:
+                self._log_event(f"Bulk junk delete aborted: could not check against Radarr/Sonarr ({exc}).",
+                                 level="error")
+                self.publish_status({})
+                return
+
         deleted = []
         remaining = []
         for e in entries:
+            if e["is_dir"] and self._folder_in_use(e["path"], index):
+                self._log_event(f"Refused to delete {e['path']!r}: Radarr/Sonarr keep a title there.",
+                                 level="error")
+                continue
             try:
                 if e["is_dir"]:
                     shutil.rmtree(e["path"])

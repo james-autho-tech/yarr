@@ -78,3 +78,27 @@ def contains_likely_video(file_sizes, min_video_bytes: int = 100_000_000) -> boo
         if size >= min_video_bytes and name.lower().endswith(VIDEO_EXTENSIONS):
             return True
     return False
+
+
+def tracked_index(tracked_paths) -> tuple:
+    """(folder names, file names) appearing in any path Radarr/Sonarr
+    track. Names only: they see the share through a different mount
+    prefix than yArr does."""
+    dirs, files = set(), set()
+    for p in tracked_paths:
+        parts = [x for x in p.replace("\\", "/").split("/") if x]
+        if parts:
+            files.add(parts[-1])
+            dirs.update(parts[:-1])
+    return dirs, files
+
+
+def in_use_by_arr(folder_path, file_names, index) -> bool:
+    """True when a folder that looks like a leftover unpack is really
+    where Radarr/Sonarr keep a title: its name is part of a tracked
+    path (a series imported into an _UNPACK_ folder), or it holds a
+    file they track. Such a folder is never junk or stranded."""
+    dirs, files = index
+    name = folder_path.rstrip("/").rsplit("/", 1)[-1]
+    return name in dirs or any(n in files for n in file_names)
+

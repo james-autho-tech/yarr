@@ -65,3 +65,21 @@ def test_contains_likely_video_false_when_video_too_small():
 
 def test_contains_likely_video_false_when_empty():
     assert not contains_likely_video([])
+
+
+def test_unpack_folder_used_as_series_path_is_in_use():
+    from core.junk import tracked_index, in_use_by_arr
+    index = tracked_index({"/data/media/tv/_UNPACK_The.X-Files.S01E01-rovers/Season 1/ep1.mkv"})
+    assert in_use_by_arr("/media/nas/tv/_UNPACK_The.X-Files.S01E01-rovers", [], index)
+
+
+def test_folder_holding_tracked_file_is_in_use():
+    from core.junk import tracked_index, in_use_by_arr
+    index = tracked_index({"/data/media/movies/Film (2020)/film.mkv"})
+    assert in_use_by_arr("/media/nas/movies/_UNPACK_film", ["film.mkv"], index)
+
+
+def test_real_leftover_is_not_in_use():
+    from core.junk import tracked_index, in_use_by_arr
+    index = tracked_index({"/data/media/movies/Film (2020)/film.mkv"})
+    assert not in_use_by_arr("/media/nas/movies/_UNPACK_other", ["other.mkv"], index)
