@@ -64,6 +64,23 @@ class JellyfinClient:
         except urllib.error.HTTPError as exc:
             raise JellyfinError(f"POST /Library/Refresh failed: HTTP {exc.code}") from exc
 
+    def get_movie_file_groups(self) -> list:
+        """-> [[path, ...], ...]: every film with more than one file,
+        either as separate items sharing an IMDb/TMDB id or as one item
+        with several versions. Read-only; feeds the duplicate scan."""
+        body = self._get("/Items", {"Recursive": "true", "IncludeItemTypes": "Movie",
+                                    "Fields": "Path,MediaSources,ProviderIds"}, timeout=60)
+        by_key = {}
+        for i, item in enumerate((body or {}).get("Items") or []):
+            ids = item.get("ProviderIds") or {}
+            key = (("imdb", ids["Imdb"]) if ids.get("Imdb")
+                   else ("tmdb", ids["Tmdb"]) if ids.get("Tmdb") else ("item", i))
+            paths = [s.get("Path") for s in item.get("MediaSources") or [] if s.get("Path")]
+            if not paths and item.get("Path"):
+                paths = [item["Path"]]
+            by_key.setdefault(key, []).extend(paths)
+        return [sorted(set(p)) for p in by_key.values() if len(set(p)) > 1]
+
     def get_item_provider_ids(self, item_id: str):
         """-> (tmdb_id | None, imdb_id | None). Swallows errors (returns
         (None, None)) — this is only ever a best-effort fallback."""

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.5
+
+- Deleting a film or show (Library tab, surprise deletes) now adds it to
+  Radarr's / Sonarr's import exclusion list, so a monitored collection or
+  import list can't re-add it.
+- Duplicate scan also lists different encodes of the same film, matched by
+  Jellyfin's IMDb/TMDB id, not only identical file sizes.
+- "Space wasted" counts mixed-size groups correctly (largest copy kept).
+
 ## 0.26.4
 
 - Fixed the Specials (season 0) row in a show's detail view showing as

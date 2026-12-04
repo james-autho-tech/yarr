@@ -1399,7 +1399,7 @@ async function refresh() {
         <div class="stat"><div class="lbl">Space wasted</div><div class="val small">${fmtBytes(d.duplicate_wasted_bytes||0)}</div></div>
         <div class="stat"><div class="lbl">Safe to bulk-delete</div><div class="val small">${d.duplicate_deletable_count==null ? 'unknown' : d.duplicate_deletable_count + ' file(s) / ' + fmtBytes(d.duplicate_deletable_bytes||0)}</div></div>
       </div>
-      <div class="mode-line">Same file size is the signal — review before deleting. Deleting here removes the file from disk immediately and tells Radarr/Sonarr to rescan. "Safe to bulk-delete" only counts groups where exactly one file matches Radarr/Sonarr's tracked copy, as of the last scan.</div>
+      <div class="mode-line">Same file size, or two files Jellyfin matches to the same film (different encodes), is the signal - review before deleting. Deleting here removes the file from disk immediately and tells Radarr/Sonarr to rescan. "Safe to bulk-delete" only counts groups where exactly one file matches Radarr/Sonarr's tracked copy, as of the last scan.</div>
       <div style="margin:14px 0 18px;display:flex;gap:10px;flex-wrap:wrap">
         <button onclick="runAction(this,'api/scan-duplicates-now')">Scan Now</button>
         <button class="ghost" onclick="runAction(this,'api/bulk-delete-duplicates',{},{confirmMsg:'Delete ${d.duplicate_deletable_count||0} duplicate file(s) whose group has a single Radarr/Sonarr-tracked copy? Ambiguous groups are skipped. This cannot be undone.'})" ${!d.duplicate_deletable_count ? 'disabled' : ''}>Delete All Inferior Duplicates</button>

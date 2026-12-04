@@ -34,10 +34,43 @@ def find_duplicate_groups(files, min_size_bytes: int = 50_000_000) -> list:
     return [group for group in by_size.values() if len(group) > 1]
 
 
+def _size(f) -> int:
+    return f["size"] if isinstance(f, dict) else f.size
+
+
 def wasted_bytes(groups) -> int:
-    """Every file in a group shares the same size by construction —
-    "wasted" is all but one copy per group."""
-    return sum(group[0].size * (len(group) - 1) for group in groups)
+    """All but one copy per group. Same-film groups (see
+    find_same_title_groups) mix sizes, so the largest copy counts as
+    the one kept: a lower bound, never an overstatement."""
+    return sum(sum(_size(f) for f in group) - max(_size(f) for f in group) for group in groups)
+
+
+def find_same_title_groups(title_paths, files, size_groups=(), min_size_bytes: int = 50_000_000) -> list:
+    """Different encodes of the same film: same size never catches
+    them (a 20GB encode and a 51GB remux), but Jellyfin already knows
+    they're one title (shared IMDb/TMDB id).
+
+    title_paths: one list of file paths per film, as Jellyfin sees them
+    (its own mount prefix, so matched on basename like files_to_delete).
+    files: the scan's MediaFiles, as yArr sees them. A film whose files
+    are already one same-size group is skipped, so nothing is listed
+    twice."""
+    by_basename = {}
+    for f in files:
+        if f.size >= min_size_bytes:
+            by_basename.setdefault(posixpath.basename(f.path), []).append(f)
+    covered = [{f.path for f in g} for g in size_groups]
+    groups = []
+    for paths in title_paths:
+        group, seen = [], set()
+        for p in paths:
+            for f in by_basename.get(posixpath.basename(p), []):
+                if f.path not in seen:
+                    seen.add(f.path)
+                    group.append(f)
+        if len(group) > 1 and not any(seen <= c for c in covered):
+            groups.append(group)
+    return groups
 
 
 def files_to_delete(group, tracked_basenames) -> list:

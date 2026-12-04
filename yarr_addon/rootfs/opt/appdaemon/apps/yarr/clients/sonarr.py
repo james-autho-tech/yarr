@@ -272,8 +272,10 @@ class SonarrClient:
     def search_missing(self) -> None:
         self._request("POST", "/command", {"name": "MissingEpisodeSearch"})
 
-    def delete_series(self, series_id: int, delete_files: bool = True) -> None:
-        self._request("DELETE", f"/series/{series_id}?deleteFiles={'true' if delete_files else 'false'}")
+    def delete_series(self, series_id: int, delete_files: bool = True, add_exclusion: bool = True) -> None:
+        """add_exclusion: see radarr.delete_movie."""
+        self._request("DELETE", f"/series/{series_id}?deleteFiles={'true' if delete_files else 'false'}"
+                                f"&addImportListExclusion={'true' if add_exclusion else 'false'}")
 
     def rescan_library(self) -> None:
         """Full-library refresh/rescan (no seriesId) — used after

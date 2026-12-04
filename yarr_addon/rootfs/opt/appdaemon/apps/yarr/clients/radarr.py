@@ -214,8 +214,12 @@ class RadarrClient:
         _, created = self._request("POST", "/movie", body)
         return created["id"]
 
-    def delete_movie(self, movie_id: int, delete_files: bool = True) -> None:
-        self._request("DELETE", f"/movie/{movie_id}?deleteFiles={'true' if delete_files else 'false'}")
+    def delete_movie(self, movie_id: int, delete_files: bool = True, add_exclusion: bool = True) -> None:
+        """add_exclusion puts the film on Radarr's import exclusion list,
+        so a monitored collection or import list can't add it straight
+        back (and yArr's own auto-add treats it as vetoed too)."""
+        self._request("DELETE", f"/movie/{movie_id}?deleteFiles={'true' if delete_files else 'false'}"
+                                f"&addImportExclusion={'true' if add_exclusion else 'false'}")
 
     def rescan_library(self) -> None:
         """Full-library refresh/rescan (no movieId) — used after

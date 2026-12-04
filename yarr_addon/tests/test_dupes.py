@@ -1,4 +1,4 @@
-from core.dupes import MediaFile, find_duplicate_groups, files_to_delete, wasted_bytes
+from core.dupes import MediaFile, find_duplicate_groups, find_same_title_groups, files_to_delete, wasted_bytes
 
 
 def test_finds_group_with_matching_size():
@@ -71,3 +71,38 @@ def test_files_to_delete_skips_group_when_nothing_tracked():
 def test_files_to_delete_skips_group_when_multiple_tracked():
     group = [{"path": "/media/a.mkv", "size": 1}, {"path": "/media/b.mkv", "size": 1}]
     assert files_to_delete(group, tracked_basenames={"a.mkv", "b.mkv"}) == []
+
+
+def test_same_title_group_matches_jellyfin_paths_by_basename():
+    files = [
+        MediaFile("/media/nas/movies/Jedi A/jedi-3d.mkv", 20_000_000_000),
+        MediaFile("/media/nas/movies/Jedi B/jedi-remux.mkv", 51_000_000_000),
+        MediaFile("/media/nas/movies/Other/other.mkv", 9_000_000_000),
+    ]
+    title_paths = [["/media/movies/Jedi A/jedi-3d.mkv", "/media/movies/Jedi B/jedi-remux.mkv"]]
+    groups = find_same_title_groups(title_paths, files, min_size_bytes=50_000_000)
+    assert len(groups) == 1
+    assert {f.path for f in groups[0]} == {
+        "/media/nas/movies/Jedi A/jedi-3d.mkv", "/media/nas/movies/Jedi B/jedi-remux.mkv"}
+
+
+def test_same_title_group_skipped_when_already_a_size_group():
+    files = [MediaFile("/a/x.mkv", 4_000_000_000), MediaFile("/b/y.mkv", 4_000_000_000)]
+    size_groups = find_duplicate_groups(files, min_size_bytes=50_000_000)
+    title_paths = [["/j/a/x.mkv", "/j/b/y.mkv"]]
+    assert find_same_title_groups(title_paths, files, size_groups=size_groups) == []
+
+
+def test_same_title_group_needs_two_files_on_disk():
+    files = [MediaFile("/a/x.mkv", 4_000_000_000)]
+    assert find_same_title_groups([["/j/a/x.mkv", "/j/gone/z.mkv"]], files) == []
+
+
+def test_wasted_bytes_keeps_largest_copy_for_mixed_sizes():
+    groups = [[{"path": "a", "size": 20}, {"path": "b", "size": 51}]]
+    assert wasted_bytes(groups) == 20
+
+
+def test_same_title_group_bulk_delete_keeps_tracked_copy():
+    group = [{"path": "/m/A/jedi-3d.mkv", "size": 20}, {"path": "/m/B/jedi-remux.mkv", "size": 51}]
+    assert files_to_delete(group, {"jedi-3d.mkv"}) == [group[1]]

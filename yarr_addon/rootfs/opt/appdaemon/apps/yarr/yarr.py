@@ -1314,6 +1314,13 @@ class Yarr(hass.Hass):
 
         min_size_bytes = int(self.cfg.media_scan_min_size_mb * 1_000_000)
         groups = core_dupes.find_duplicate_groups(files, min_size_bytes=min_size_bytes)
+        try:
+            title_paths = self.jellyfin.get_movie_file_groups()
+        except (JellyfinError, OSError, ValueError) as exc:
+            self._log_event(f"Same-film duplicate check skipped, Jellyfin unreachable: {exc}", level="warn")
+        else:
+            groups += core_dupes.find_same_title_groups(
+                title_paths, files, size_groups=groups, min_size_bytes=min_size_bytes)
         self.state_data.duplicate_groups = [
             [{"path": f.path, "size": f.size} for f in group] for group in groups]
         self.state_data.duplicate_scan_at = datetime.now(timezone.utc).isoformat()
@@ -2626,9 +2633,8 @@ class Yarr(hass.Hass):
             attrs.update({
                 "duplicate_groups": self.state_data.duplicate_groups[:50],
                 "duplicate_group_count": len(self.state_data.duplicate_groups),
-                "duplicate_wasted_bytes": sum(
-                    group[0]["size"] * (len(group) - 1) for group in self.state_data.duplicate_groups
-                    if group),
+                "duplicate_wasted_bytes": core_dupes.wasted_bytes(
+                    [g for g in self.state_data.duplicate_groups if g]),
                 "duplicate_scan_at": self.state_data.duplicate_scan_at,
                 "duplicate_deletable_count": self.state_data.duplicate_deletable_count,
                 "duplicate_deletable_bytes": self.state_data.duplicate_deletable_bytes,

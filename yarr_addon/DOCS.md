@@ -250,6 +250,11 @@ buttons here; until then they're shown disabled with a note explaining
 why. Even once enabled, every delete still needs its own confirm in
 the web UI, same as everywhere else.
 
+Every delete (Library tab and surprise deletes) also adds the title to
+Radarr's / Sonarr's import exclusion list, so a monitored collection or
+import list can't add it straight back. Remove it from that list in
+Radarr/Sonarr if you want it again.
+
 **Why isn't search instant?** yArr's web UI and its AppDaemon engine
 deliberately never talk to each other directly — every button press
 fires a Home Assistant event and polls for the result, which is far
@@ -353,6 +358,12 @@ hashing whole files across a large library. Deleting is manual and
 per-file: yArr never auto-deletes anything it finds — it lists
 candidate groups in the web UI's Duplicates tab, and each file gets
 its own **Delete** button for you to act on individually.
+
+Different encodes of the same film (say a 20GB encode and a 51GB remux)
+never share a size, so each scan also asks Jellyfin for films it has
+matched to more than one file (same IMDb/TMDB id, or several versions of
+one item) and lists those as groups too. Bulk delete keeps the copy
+Radarr tracks, so check these groups first if you prefer the other one.
 
 This needs two things, in order:
 
