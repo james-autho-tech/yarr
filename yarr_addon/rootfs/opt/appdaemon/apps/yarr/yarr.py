@@ -26,6 +26,7 @@ from clients.radarr import RadarrClient, RadarrError
 from clients.sonarr import SonarrClient, SonarrError
 from clients.jellyfin import JellyfinClient, JellyfinError
 from clients.sabnzbd import SABnzbdClient, SABnzbdError
+from clients.lazylibrarian import LazyLibrarianClient, LazyLibrarianError
 
 # config.yaml's version is the single source of truth (set by `run`
 # via YARR_VERSION) instead of a separate hardcoded constant.
@@ -63,6 +64,10 @@ class Yarr(hass.Hass):
         self.sonarr = SonarrClient(self.cfg.sonarr_url, self.cfg.sonarr_api_key) if self.cfg.tv_enabled else None
         self.sabnzbd = (SABnzbdClient(self.cfg.sabnzbd_url, self.cfg.sabnzbd_api_key)
                          if self.cfg.sabnzbd_enabled else None)
+        self.lazylibrarian = (LazyLibrarianClient(self.cfg.lazylibrarian_url, self.cfg.lazylibrarian_api_key)
+                              if self.cfg.audiobooks_enabled else None)
+        self._audiobook_results = []   # last Audiobooks-tab lookup, in memory only
+        self._audiobook_query = None
         self._jellyfin_user_id = None
         self._ensure_boolean_states()
         self._ensure_value_states()
@@ -140,6 +145,10 @@ class Yarr(hass.Hass):
                 ("yarr_check_paths", self.on_check_paths),
                 ("yarr_sabnzbd_set_complete_dir", self.on_sabnzbd_set_complete_dir)):
             self.listen_event(handler, event)
+        if self.cfg.audiobooks_enabled:
+            self.listen_event(self.on_audiobook_find, "yarr_audiobook_find")
+            self.listen_event(self.on_audiobook_want, "yarr_audiobook_want")
+            self.listen_event(self.on_audiobook_search_wanted, "yarr_audiobook_search_wanted")
         if self.cfg.sabnzbd_enabled:
             self.listen_event(self.on_sabnzbd_pause, "yarr_sabnzbd_pause")
             self.listen_event(self.on_sabnzbd_resume, "yarr_sabnzbd_resume")
@@ -154,6 +163,8 @@ class Yarr(hass.Hass):
         self.run_every(self.tick_stuck_downloads, "now", 1800)
         if self.cfg.sabnzbd_enabled:
             self.run_every(self.tick_sabnzbd_status, "now", 60)
+        if self.cfg.audiobooks_enabled:
+            self.run_every(self.tick_audiobooks, "now", 600)
         if self.cfg.media_scan_enabled:
             self.run_every(self.tick_scan_duplicates, "now", self.cfg.media_scan_interval_hours * 3600)
             self.run_every(self.tick_check_space, "now", self.cfg.space_check_interval_hours * 3600)
@@ -2631,6 +2642,63 @@ class Yarr(hass.Hass):
         })
 
     # ------------------------------------------------------------------
+    # AUDIOBOOKS (LazyLibrarian) — opt-in, only wired up when configured
+    # ------------------------------------------------------------------
+
+    def tick_audiobooks(self, kwargs):
+        try:
+            books = self.lazylibrarian.get_audiobooks()
+        except LazyLibrarianError as exc:
+            self.error(f"LazyLibrarian fetch failed: {exc}")
+            return
+        order = {"downloading": 0, "wanted": 1, "failed": 2, "have": 3}
+        books.sort(key=lambda b: (order.get(b["status"], 4), b["author"].lower(), b["title"].lower()))
+        counts = {}
+        for b in books:
+            counts[b["status"]] = counts.get(b["status"], 0) + 1
+        self.set_state("sensor.yarr_audiobooks", state=len(books), attributes={
+            "counts": counts,
+            "items": books[:400],
+            "results": self._audiobook_results[:30],
+            "query": self._audiobook_query,
+        })
+
+    def on_audiobook_find(self, event_name, data, kwargs):
+        query = str((data or {}).get("query") or "").strip()[:120]
+        if not query:
+            return
+        try:
+            self._audiobook_results = self.lazylibrarian.find_book(query)
+        except LazyLibrarianError as exc:
+            self._log_event(f"Audiobook lookup for {query!r} failed: {exc}", level="error")
+            return
+        self._audiobook_query = query
+        self._log_event(f"Audiobook lookup {query!r}: {len(self._audiobook_results)} result(s).")
+        self.tick_audiobooks({})
+
+    def on_audiobook_want(self, event_name, data, kwargs):
+        book_id = str((data or {}).get("book_id") or "")
+        hit = next((r for r in self._audiobook_results if r["book_id"] == book_id), None)
+        if hit is None:
+            self._log_event(f"Refused: {book_id!r} isn't in the last audiobook lookup.", level="error")
+            return
+        try:
+            self.lazylibrarian.want_audiobook(book_id)
+        except LazyLibrarianError as exc:
+            self._log_event(f"Could not request audiobook {hit['title']!r}: {exc}", level="error")
+            return
+        self._log_event(f"Requested audiobook {hit['title']!r} by {hit['author']}; searching now.")
+        self.tick_audiobooks({})
+
+    def on_audiobook_search_wanted(self, event_name, data, kwargs):
+        try:
+            self.lazylibrarian.search_wanted()
+        except LazyLibrarianError as exc:
+            self._log_event(f"Audiobook search failed: {exc}", level="error")
+            return
+        self._log_event("Searching for every wanted audiobook.")
+
+    # ------------------------------------------------------------------
     # STATUS
     # ------------------------------------------------------------------
 
@@ -2679,7 +2747,9 @@ class Yarr(hass.Hass):
         for name, url, on in (("Radarr", self.cfg.radarr_url, True),
                               ("Sonarr", self.cfg.sonarr_url, self.cfg.tv_enabled),
                               ("SABnzbd", self.cfg.sabnzbd_url, self.cfg.sabnzbd_enabled),
-                              ("Jellyfin", self.cfg.jellyfin_url, True)):
+                              ("Jellyfin", self.cfg.jellyfin_url, True),
+                              ("LazyLibrarian", self.cfg.lazylibrarian_url, self.cfg.audiobooks_enabled),
+                              ("Audiobookshelf", self.cfg.audiobookshelf_url, bool(self.cfg.audiobookshelf_url))):
             parts = urllib.parse.urlsplit(url or "")
             if on and parts.scheme in ("http", "https") and parts.hostname:
                 netloc = parts.hostname + (f":{parts.port}" if parts.port else "")
@@ -2696,6 +2766,7 @@ class Yarr(hass.Hass):
             "missing_secrets": self.missing_secrets,
             "tv_enabled": self.cfg.tv_enabled,
             "sabnzbd_enabled": self.cfg.sabnzbd_enabled,
+            "audiobooks_enabled": self.cfg.audiobooks_enabled,
             "media_scan_enabled": self.cfg.media_scan_enabled,
             "excluded_genres": self._excluded_genres(),
             "effective_genres": self._effective_genres(),

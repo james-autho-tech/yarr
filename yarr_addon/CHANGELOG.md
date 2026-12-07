@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0
+
+- **Audiobooks tab** (optional, needs LazyLibrarian): find a title,
+  request its audiobook (added, marked wanted and searched straight
+  away), and see every requested audiobook by status. New options
+  `lazylibrarian_url`, `lazylibrarian_api_key`, `audiobookshelf_url`.
+- Header links to LazyLibrarian and Audiobookshelf when configured.
+
 ## 0.26.7
 
 - **Fix:** a Settings toggle or value set before 0.23.1 (or never changed

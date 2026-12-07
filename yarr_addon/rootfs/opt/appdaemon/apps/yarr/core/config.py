@@ -157,6 +157,10 @@ class YarrConfig:
     # Optional — read-only queue monitoring only, never required.
     sabnzbd_url: str = ""
     sabnzbd_api_key: str = ""
+    # Optional — Audiobooks tab (LazyLibrarian) and a header link.
+    lazylibrarian_url: str = ""
+    lazylibrarian_api_key: str = ""
+    audiobookshelf_url: str = ""
 
     @property
     def tv_enabled(self) -> bool:
@@ -165,6 +169,10 @@ class YarrConfig:
     @property
     def sabnzbd_enabled(self) -> bool:
         return bool(self.sabnzbd_url and self.sabnzbd_api_key)
+
+    @property
+    def audiobooks_enabled(self) -> bool:
+        return bool(self.lazylibrarian_url and self.lazylibrarian_api_key)
 
     @property
     def media_scan_enabled(self) -> bool:
@@ -267,6 +275,9 @@ def build_config(apps_yaml_dict: dict, secrets_dict: dict) -> YarrConfig:
         tmdb_api_key=str(s.get("tmdb_api_key", "")),
         sabnzbd_url=str(s.get("sabnzbd_url", "")),
         sabnzbd_api_key=str(s.get("sabnzbd_api_key", "")),
+        lazylibrarian_url=str(s.get("lazylibrarian_url", "")),
+        lazylibrarian_api_key=str(s.get("lazylibrarian_api_key", "")),
+        audiobookshelf_url=str(s.get("audiobookshelf_url", "")),
     )
 
 

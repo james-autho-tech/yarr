@@ -1,5 +1,5 @@
 name: yArr
-version: "0.26.7"
+version: "0.27.0"
 slug: yarr
 description: Automated movie/TV discovery, surprise rotation and library trimming across TMDB/Radarr/Sonarr/Jellyfin, with optional SABnzbd monitoring and NAS duplicate-media scanning (bundled AppDaemon)
 url: https://github.com/james-autho-tech/yarr
@@ -50,7 +50,9 @@ map:
 # have I watched" the way a personal account would).
 # Optional: sonarr_url/sonarr_api_key (TV support — leave blank to run
 # movies-only) and sabnzbd_url/sabnzbd_api_key (queue
-# monitoring + global pause/resume — leave blank to skip it entirely).
+# monitoring + global pause/resume — leave blank to skip it entirely),
+# lazylibrarian_url/lazylibrarian_api_key (Audiobooks tab) and
+# audiobookshelf_url (header link only).
 options:
   radarr_url: ""
   radarr_api_key: ""
@@ -61,6 +63,9 @@ options:
   tmdb_api_key: ""
   sabnzbd_url: ""
   sabnzbd_api_key: ""
+  lazylibrarian_url: ""
+  lazylibrarian_api_key: ""
+  audiobookshelf_url: ""
 schema:
   # Plain str, not url — HA's `url` schema type validates the value as
   # an actual URL even for an optional field, and an empty-string
@@ -77,3 +82,6 @@ schema:
   tmdb_api_key: password
   sabnzbd_url: str?
   sabnzbd_api_key: password?
+  lazylibrarian_url: str?
+  lazylibrarian_api_key: password?
+  audiobookshelf_url: str?

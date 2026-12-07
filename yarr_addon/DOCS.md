@@ -337,6 +337,24 @@ title eligible for auto-add/surprise again immediately, no restart
 needed. There's no size cap or expiry; a blocked title stays blocked
 until you explicitly unblock it.
 
+## Audiobooks (optional)
+
+Set `lazylibrarian_url`/`lazylibrarian_api_key` in the Configuration tab
+(the key is LazyLibrarian's Config, Interface, API key; the API must be
+enabled). Optionally set `audiobookshelf_url` for a header link to your
+player. The web UI then gets an **Audiobooks** tab:
+
+- **Find** looks a title up through LazyLibrarian's book sources (this
+  can take up to a minute) and lists matches.
+- **Request** adds the book to LazyLibrarian, marks its audiobook
+  Wanted and starts a search; LazyLibrarian sends it to SABnzbd and
+  files it under Author/Title for Audiobookshelf to pick up.
+- The list shows every requested audiobook (downloading, wanted,
+  failed, ready to listen), refreshed every 10 minutes into
+  `sensor.yarr_audiobooks`. **Search all wanted** re-searches the lot.
+
+Indexers come from LazyLibrarian itself (Prowlarr can sync them to it).
+
 ## SABnzbd monitoring (optional)
 
 Set `sabnzbd_url`/`sabnzbd_api_key` in the Configuration tab. Once both

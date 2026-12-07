@@ -83,6 +83,9 @@ FORWARDED_EVENTS = {
     "/api/library-set-season-monitored": "yarr_library_set_season_monitored",
     "/api/library-search": "yarr_library_search",
     "/api/search-missing": "yarr_search_missing",
+    "/api/audiobook-find": "yarr_audiobook_find",
+    "/api/audiobook-want": "yarr_audiobook_want",
+    "/api/audiobook-search-wanted": "yarr_audiobook_search_wanted",
     "/api/sabnzbd-pause": "yarr_sabnzbd_pause",
     "/api/sabnzbd-resume": "yarr_sabnzbd_resume",
 }
@@ -156,7 +159,13 @@ def build_status():
     attrs = status.get("attributes", {})
     sab = states.get("sensor.yarr_sabnzbd_status") or {}
     sab_attrs = sab.get("attributes", {})
+    books = (states.get("sensor.yarr_audiobooks") or {}).get("attributes", {})
     return {
+        "audiobooks_enabled": attrs.get("audiobooks_enabled", False),
+        "audiobook_counts": books.get("counts", {}),
+        "audiobook_items": books.get("items", []),
+        "audiobook_results": books.get("results", []),
+        "audiobook_query": books.get("query"),
         "state": status.get("state", "unknown"),
         "missing_secrets": attrs.get("missing_secrets", []),
         "enabled": is_on(states.get("input_boolean.yarr_enable")),
@@ -506,6 +515,7 @@ button.compact{padding:8px 14px;font-size:12px}
   <button class="tab-btn" data-tab="tv" id="nav-tv" style="display:none" onclick="selectTab('tv')">TV</button>
   <button class="tab-btn" data-tab="calendar" onclick="selectTab('calendar')">Calendar</button>
   <button class="tab-btn" data-tab="blocked" onclick="selectTab('blocked')">Blocked</button>
+  <button class="tab-btn" data-tab="audiobooks" id="nav-audiobooks" style="display:none" onclick="selectTab('audiobooks')">Audiobooks</button>
   <button class="tab-btn" data-tab="sabnzbd" id="nav-sabnzbd" style="display:none" onclick="selectTab('sabnzbd')">SABnzbd</button>
   <button class="tab-btn" data-tab="dupes" id="nav-dupes" style="display:none" onclick="selectTab('dupes')">Cleanup</button>
   <button class="tab-btn" data-tab="profiles" onclick="selectTab('profiles')">Profiles</button>
@@ -570,6 +580,22 @@ button.compact{padding:8px 14px;font-size:12px}
       <div class="section-note" style="margin:20px 0 6px">TV Shows</div>
       <div id="blocked-shows-list"></div>
     </div>
+  </section>
+  <section id="audiobooks-section" class="tab-page" data-tab="audiobooks">
+    <div class="section-head"><span class="section-title">Find an audiobook</span></div>
+    <div class="search-row">
+      <input class="text-input" id="audiobook-input" type="text" placeholder="Book title"
+             onkeydown="if(event.key==='Enter'){event.preventDefault();findAudiobook(document.getElementById('audiobook-btn'));}">
+      <button id="audiobook-btn" onclick="findAudiobook(this)">Find</button>
+    </div>
+    <div class="mode-line" style="margin-bottom:12px">Looks the title up in LazyLibrarian (can take up to a minute). Request marks the audiobook wanted and searches for it straight away.</div>
+    <div id="audiobook-results"></div>
+    <div class="section-head" style="margin-top:30px"><span class="section-title">Audiobooks</span>
+      <span class="section-note" id="audiobook-counts"></span></div>
+    <div class="search-row">
+      <button class="ghost" onclick="runAction(this,'api/audiobook-search-wanted')">Search all wanted</button>
+    </div>
+    <div id="audiobook-list"></div>
   </section>
   <section id="sabnzbd-section" class="tab-page" data-tab="sabnzbd"></section>
   <section id="dupes-section" class="tab-page" data-tab="dupes"></section>
@@ -680,6 +706,33 @@ async function runAction(btn, path, body, { confirmMsg, watchLog = true } = {}) 
     if (btn) { btn.disabled = false; btn.textContent = originalText; }
     refresh();
   }
+}
+async function findAudiobook(btn) {
+  const q = document.getElementById('audiobook-input').value.trim();
+  if (!q) return;
+  await runAction(btn, 'api/audiobook-find', {query: q});
+}
+const AUDIOBOOK_STATUS = {downloading: 'Downloading', wanted: 'Wanted', failed: 'Failed', have: 'Ready to listen'};
+function renderAudiobooks(d) {
+  const results = d.audiobook_results || [];
+  const have = new Set((d.audiobook_items || []).map(b => String(b.book_id)));
+  document.getElementById('audiobook-results').innerHTML = results.length
+    ? `<div class="mode-line" style="margin-bottom:8px">Results for "${esc(d.audiobook_query)}"</div>
+       <table class="list"><thead><tr><th>Title</th><th>Author</th><th>Year</th><th></th></tr></thead><tbody>
+       ${results.map(r => `<tr><td class="title-cell">${esc(r.title)}</td><td>${esc(r.author)}</td><td class="year">${esc(r.year)}</td>
+         <td>${have.has(String(r.book_id)) ? '<span class="year">Already requested</span>'
+           : `<button class="compact" onclick="runAction(this,'api/audiobook-want',{book_id:'${String(r.book_id).replace(/[^A-Za-z0-9_-]/g,'')}'})">Request</button>`}</td></tr>`).join('')}
+       </tbody></table>`
+    : (d.audiobook_query ? `<div class="empty-row">Nothing found for "${esc(d.audiobook_query)}".</div>` : '');
+  const c = d.audiobook_counts || {};
+  document.getElementById('audiobook-counts').textContent =
+    Object.keys(AUDIOBOOK_STATUS).filter(k => c[k]).map(k => `${c[k]} ${AUDIOBOOK_STATUS[k].toLowerCase()}`).join(' / ');
+  const items = d.audiobook_items || [];
+  document.getElementById('audiobook-list').innerHTML = items.length
+    ? `<table class="list"><thead><tr><th>Title</th><th>Author</th><th>Status</th></tr></thead><tbody>
+       ${items.map(b => `<tr><td class="title-cell">${esc(b.title)}</td><td>${esc(b.author)}</td><td class="year">${esc(AUDIOBOOK_STATUS[b.status] || b.status)}</td></tr>`).join('')}
+       </tbody></table>`
+    : '<div class="empty-row">No audiobooks requested yet.</div>';
 }
 function esc(s){return String(s==null?'':s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function escAttr(s){return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
@@ -1381,6 +1434,10 @@ async function refresh() {
       </tbody></table>` : '<div class="empty-row">Queue is empty.</div>'}
     `;
   }
+
+  document.getElementById('nav-audiobooks').style.display = d.audiobooks_enabled ? '' : 'none';
+  if (!d.audiobooks_enabled && currentTab === 'audiobooks') currentTab = 'movies';
+  if (d.audiobooks_enabled) renderAudiobooks(d);
 
   document.getElementById('nav-dupes').style.display = d.media_scan_enabled ? '' : 'none';
   if (!d.media_scan_enabled && currentTab === 'dupes') currentTab = 'movies';

@@ -36,6 +36,8 @@ AppDaemon runtime, so there's nothing else to install.
 
 ![Settings tab — genre lists and tuning knobs, all live-editable](screenshots/settings.png)
 
+- **Audiobooks (optional)** — find and request audiobooks through
+  LazyLibrarian, and see what's wanted, downloading and ready to listen.
 - **NAS cleanup (optional)** — finds duplicate files (same size, or the same film in two encodes) and
   leftover failed-unpack junk on your media share, with per-file or
   bulk delete.
