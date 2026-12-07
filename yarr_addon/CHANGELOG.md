@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.7
+
+- **Fix:** a Settings toggle or value set before 0.23.1 (or never changed
+  since) was never saved, so an HA restart turned it back to the default.
+  That is how genre auto-add switched itself back on. yArr now saves every
+  unsaved setting's current value at startup.
+
 ## 0.26.6
 
 - **Fix (data loss):** stranded and junk unpack folders that Radarr/Sonarr

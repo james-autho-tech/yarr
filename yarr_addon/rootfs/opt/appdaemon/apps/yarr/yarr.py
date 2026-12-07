@@ -256,12 +256,25 @@ class Yarr(hass.Hass):
         fixes that: apps.yaml's default is only used the FIRST time an
         entity is ever created (key absent from settings), exactly
         like before upgrading also never touched an existing value."""
+        backfilled = False
         for entity_id, (key, apps_yaml_default, name, icon) in self._boolean_entity_defaults().items():
             if not self.entity_exists(entity_id):
                 persisted = self.state_data.settings.get(key) if key else None
                 seed_state = persisted if persisted is not None else apps_yaml_default
                 self.set_state(entity_id, state=seed_state,
                                 attributes={"friendly_name": name, "icon": icon})
+            elif key and key not in self.state_data.settings:
+                # The entity survived (HA stayed up) but its value was never
+                # saved: it was set before persistence existed, or only ever
+                # changed while the listener wasn't running. Save it now, or
+                # the next HA restart reseeds it from apps.yaml and silently
+                # turns a switched-off feature back on.
+                current = self.get_state(entity_id)
+                if current in ("on", "off"):
+                    self.state_data = core_state.set_setting(self.state_data, key, current)
+                    backfilled = True
+        if backfilled:
+            self._save_state()
 
     def _on_persisted_toggle_changed(self, entity, attribute, old, new, kwargs):
         key = kwargs["key"]
@@ -377,11 +390,18 @@ class Yarr(hass.Hass):
             "tv_surprise_genres": ("input_text.yarr_tv_surprise_genres", self.cfg.tv_surprise_genres),
             "extra_junk_scan_paths": ("input_text.yarr_extra_junk_scan_paths", []),
         }
+        backfilled = False
         for key, (entity_id, apps_yaml_default) in list_defaults.items():
             if not self.entity_exists(entity_id):
                 settings = self.state_data.settings
                 seed = settings[key] if key in settings else apps_yaml_default
                 self.set_state(entity_id, state="set", attributes={"value": seed})
+            elif key not in self.state_data.settings:
+                # Never saved (see _ensure_boolean_states): save it now.
+                current = self.get_state(entity_id, attribute="value")
+                if current is not None or key in ("surprise_genres", "tv_surprise_genres"):
+                    self.state_data = core_state.set_setting(self.state_data, key, current)
+                    backfilled = True
 
         number_defaults = {
             "min_rating": ("input_number.yarr_min_rating", self.cfg.min_rating),
@@ -398,6 +418,15 @@ class Yarr(hass.Hass):
                 persisted = self.state_data.settings.get(key)
                 seed = persisted if persisted is not None else apps_yaml_default
                 self.set_state(entity_id, state=str(seed))
+            elif self.state_data.settings.get(key) is None:
+                try:
+                    current = float(self.get_state(entity_id))
+                except (TypeError, ValueError):
+                    continue
+                self.state_data = core_state.set_setting(self.state_data, key, current)
+                backfilled = True
+        if backfilled:
+            self._save_state()
 
     def _listen_for_value_changes(self):
         """Same idea as _listen_for_toggle_changes() above, for the
