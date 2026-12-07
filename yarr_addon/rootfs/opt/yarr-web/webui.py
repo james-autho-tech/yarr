@@ -160,7 +160,11 @@ def build_status():
     sab = states.get("sensor.yarr_sabnzbd_status") or {}
     sab_attrs = sab.get("attributes", {})
     books = (states.get("sensor.yarr_audiobooks") or {}).get("attributes", {})
+    prow = (states.get("sensor.yarr_prowlarr") or {}).get("attributes", {})
     return {
+        "prowlarr_enabled": attrs.get("prowlarr_enabled", False),
+        "prowlarr_indexers": prow.get("indexers", []),
+        "prowlarr_synced_at": prow.get("synced_at"),
         "audiobooks_enabled": attrs.get("audiobooks_enabled", False),
         "audiobook_counts": books.get("counts", {}),
         "audiobook_items": books.get("items", []),
@@ -611,6 +615,7 @@ button.compact{padding:8px 14px;font-size:12px}
       <span id="profiles-dirty-note" class="keep-note" style="margin:0"></span>
     </div>
     <div id="profiles-body"></div>
+    <div id="indexers-body"></div>
   </section>
   <section id="settings-section" class="tab-page" data-tab="settings">
     <div class="section-head"><span class="section-title">Settings</span></div>
@@ -706,6 +711,21 @@ async function runAction(btn, path, body, { confirmMsg, watchLog = true } = {}) 
     if (btn) { btn.disabled = false; btn.textContent = originalText; }
     refresh();
   }
+}
+function renderIndexers(d) {
+  const el = document.getElementById('indexers-body');
+  if (!d.prowlarr_enabled) { el.innerHTML = ''; return; }
+  const rows = d.prowlarr_indexers || [];
+  const state = i => !i.enabled ? 'Disabled' : (i.healthy ? 'OK' : 'Failing until ' + fmtDate(i.disabled_till));
+  el.innerHTML = `
+    <div class="section-head" style="margin-top:30px"><span class="section-title">Indexers</span>
+      <span class="section-note">from Prowlarr, ${d.prowlarr_synced_at ? 'checked ' + fmtDate(d.prowlarr_synced_at) : 'not checked yet'}</span></div>
+    <div class="mode-line" style="margin-bottom:12px">Every indexer Prowlarr shares with Radarr, Sonarr and LazyLibrarian. Add or change them in Prowlarr itself.</div>
+    ${rows.length ? `<table class="list"><thead><tr><th>Indexer</th><th>Type</th><th>Status</th><th>Searches</th><th>Grabs</th><th>Failed</th><th>Avg response</th></tr></thead><tbody>
+      ${rows.map(i => `<tr><td class="title-cell">${esc(i.name)}</td><td class="year">${esc(i.protocol)}</td>
+        <td class="year">${esc(state(i))}</td><td class="year">${i.queries||0}</td><td class="year">${i.grabs||0}</td>
+        <td class="year">${(i.failed_queries||0) + (i.failed_grabs||0)}</td><td class="year">${i.avg_response_ms ? i.avg_response_ms + ' ms' : '-'}</td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty-row">Prowlarr has no indexers.</div>'}`;
 }
 async function findAudiobook(btn) {
   const q = document.getElementById('audiobook-input').value.trim();
@@ -1438,6 +1458,7 @@ async function refresh() {
   document.getElementById('nav-audiobooks').style.display = d.audiobooks_enabled ? '' : 'none';
   if (!d.audiobooks_enabled && currentTab === 'audiobooks') currentTab = 'movies';
   if (d.audiobooks_enabled) renderAudiobooks(d);
+  renderIndexers(d);
 
   document.getElementById('nav-dupes').style.display = d.media_scan_enabled ? '' : 'none';
   if (!d.media_scan_enabled && currentTab === 'dupes') currentTab = 'movies';

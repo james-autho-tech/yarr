@@ -58,7 +58,8 @@ cp -r /opt/appdaemon/apps/yarr/clients "${CONFIG_DIR}/apps/yarr/clients"
 for f in radarr_url radarr_api_key sonarr_url sonarr_api_key \
          jellyfin_url jellyfin_api_key tmdb_api_key \
          sabnzbd_url sabnzbd_api_key \
-         lazylibrarian_url lazylibrarian_api_key audiobookshelf_url; do
+         lazylibrarian_url lazylibrarian_api_key audiobookshelf_url \
+         prowlarr_url prowlarr_api_key; do
     val="$(bashio::config "$f" 2>/dev/null)" || val=""
     if [ "$val" != "null" ] && [ -n "$val" ]; then
         export "YARR_SEC_${f}=${val}"

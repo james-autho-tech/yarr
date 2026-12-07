@@ -161,6 +161,9 @@ class YarrConfig:
     lazylibrarian_url: str = ""
     lazylibrarian_api_key: str = ""
     audiobookshelf_url: str = ""
+    # Optional — read-only indexer health on the Profiles tab.
+    prowlarr_url: str = ""
+    prowlarr_api_key: str = ""
 
     @property
     def tv_enabled(self) -> bool:
@@ -169,6 +172,10 @@ class YarrConfig:
     @property
     def sabnzbd_enabled(self) -> bool:
         return bool(self.sabnzbd_url and self.sabnzbd_api_key)
+
+    @property
+    def prowlarr_enabled(self) -> bool:
+        return bool(self.prowlarr_url and self.prowlarr_api_key)
 
     @property
     def audiobooks_enabled(self) -> bool:
@@ -278,6 +285,8 @@ def build_config(apps_yaml_dict: dict, secrets_dict: dict) -> YarrConfig:
         lazylibrarian_url=str(s.get("lazylibrarian_url", "")),
         lazylibrarian_api_key=str(s.get("lazylibrarian_api_key", "")),
         audiobookshelf_url=str(s.get("audiobookshelf_url", "")),
+        prowlarr_url=str(s.get("prowlarr_url", "")),
+        prowlarr_api_key=str(s.get("prowlarr_api_key", "")),
     )
 
 

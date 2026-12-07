@@ -355,6 +355,15 @@ player. The web UI then gets an **Audiobooks** tab:
 
 Indexers come from LazyLibrarian itself (Prowlarr can sync them to it).
 
+## Prowlarr (optional)
+
+Set `prowlarr_url`/`prowlarr_api_key` (Prowlarr's Settings, General, API
+key) to add a Prowlarr header link and an **Indexers** section at the
+bottom of the Profiles tab: each indexer, whether it's enabled and
+healthy (or failing, and until when), and its search, grab and failure
+counts with average response time. Refreshed every 15 minutes into
+`sensor.yarr_prowlarr`. Read-only: indexers are managed in Prowlarr.
+
 ## SABnzbd monitoring (optional)
 
 Set `sabnzbd_url`/`sabnzbd_api_key` in the Configuration tab. Once both

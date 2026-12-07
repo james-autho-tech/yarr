@@ -116,7 +116,8 @@ Settings → Add-ons → Add-on Store → ⋮ → **Repositories** → add
    https://www.themoviedb.org/settings/api — no OAuth, just an API key).
    Optionally also set `sonarr_url` + `sonarr_api_key` for TV, and/or
    `sabnzbd_url` + `sabnzbd_api_key` for queue monitoring, and/or
-   `lazylibrarian_url` + `lazylibrarian_api_key` for the Audiobooks tab.
+   `lazylibrarian_url` + `lazylibrarian_api_key` for the Audiobooks tab, and/or
+   `prowlarr_url` + `prowlarr_api_key` for indexer health.
 3. Set up Jellyfin's Webhook plugin to notify yArr when you finish a
    surprise film or show — see [DOCS.md](DOCS.md) for the exact steps.
 4. Watch the AppDaemon log for the startup banner, or check the web

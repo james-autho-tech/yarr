@@ -27,6 +27,7 @@ from clients.sonarr import SonarrClient, SonarrError
 from clients.jellyfin import JellyfinClient, JellyfinError
 from clients.sabnzbd import SABnzbdClient, SABnzbdError
 from clients.lazylibrarian import LazyLibrarianClient, LazyLibrarianError
+from clients.prowlarr import ProwlarrClient, ProwlarrError
 
 # config.yaml's version is the single source of truth (set by `run`
 # via YARR_VERSION) instead of a separate hardcoded constant.
@@ -66,6 +67,8 @@ class Yarr(hass.Hass):
                          if self.cfg.sabnzbd_enabled else None)
         self.lazylibrarian = (LazyLibrarianClient(self.cfg.lazylibrarian_url, self.cfg.lazylibrarian_api_key)
                               if self.cfg.audiobooks_enabled else None)
+        self.prowlarr = (ProwlarrClient(self.cfg.prowlarr_url, self.cfg.prowlarr_api_key)
+                         if self.cfg.prowlarr_enabled else None)
         self._audiobook_results = []   # last Audiobooks-tab lookup, in memory only
         self._audiobook_query = None
         self._jellyfin_user_id = None
@@ -165,6 +168,8 @@ class Yarr(hass.Hass):
             self.run_every(self.tick_sabnzbd_status, "now", 60)
         if self.cfg.audiobooks_enabled:
             self.run_every(self.tick_audiobooks, "now", 600)
+        if self.cfg.prowlarr_enabled:
+            self.run_every(self.tick_prowlarr, "now", 900)
         if self.cfg.media_scan_enabled:
             self.run_every(self.tick_scan_duplicates, "now", self.cfg.media_scan_interval_hours * 3600)
             self.run_every(self.tick_check_space, "now", self.cfg.space_check_interval_hours * 3600)
@@ -2645,6 +2650,15 @@ class Yarr(hass.Hass):
     # AUDIOBOOKS (LazyLibrarian) — opt-in, only wired up when configured
     # ------------------------------------------------------------------
 
+    def tick_prowlarr(self, kwargs):
+        try:
+            indexers = self.prowlarr.get_indexers()
+        except ProwlarrError as exc:
+            self.error(f"Prowlarr fetch failed: {exc}")
+            return
+        self.set_state("sensor.yarr_prowlarr", state=sum(1 for i in indexers if i["enabled"]),
+                       attributes={"indexers": indexers, "synced_at": datetime.now(timezone.utc).isoformat()})
+
     def tick_audiobooks(self, kwargs):
         try:
             books = self.lazylibrarian.get_audiobooks()
@@ -2748,6 +2762,7 @@ class Yarr(hass.Hass):
                               ("Sonarr", self.cfg.sonarr_url, self.cfg.tv_enabled),
                               ("SABnzbd", self.cfg.sabnzbd_url, self.cfg.sabnzbd_enabled),
                               ("Jellyfin", self.cfg.jellyfin_url, True),
+                              ("Prowlarr", self.cfg.prowlarr_url, self.cfg.prowlarr_enabled),
                               ("LazyLibrarian", self.cfg.lazylibrarian_url, self.cfg.audiobooks_enabled),
                               ("Audiobookshelf", self.cfg.audiobookshelf_url, bool(self.cfg.audiobookshelf_url))):
             parts = urllib.parse.urlsplit(url or "")
@@ -2767,6 +2782,7 @@ class Yarr(hass.Hass):
             "tv_enabled": self.cfg.tv_enabled,
             "sabnzbd_enabled": self.cfg.sabnzbd_enabled,
             "audiobooks_enabled": self.cfg.audiobooks_enabled,
+            "prowlarr_enabled": self.cfg.prowlarr_enabled,
             "media_scan_enabled": self.cfg.media_scan_enabled,
             "excluded_genres": self._excluded_genres(),
             "effective_genres": self._effective_genres(),

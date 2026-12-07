@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0
+
+- **Indexers** section on the Profiles tab (optional, needs Prowlarr):
+  each indexer's status, searches, grabs, failures and response time.
+  New options `prowlarr_url`, `prowlarr_api_key`.
+- Header link to Prowlarr when configured.
+
 ## 0.27.0
 
 - **Audiobooks tab** (optional, needs LazyLibrarian): find a title,
